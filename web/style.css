@@ -169,6 +169,14 @@ pre { margin: 10px 0; padding: 14px; max-height: 420px; overflow: auto; white-sp
 .span-4 { grid-column: span 4; }
 .span-8 { grid-column: span 8; }
 .span-12 { grid-column: span 12; }
+.dash .stat { display: flex; flex-direction: column; padding: 18px 20px 14px; }
+.stat h2 { font-size: 16px; color: var(--muted); }
+.stat .meter { margin: 10px 0 14px; }
+.facts { margin: 0 0 12px; }
+.facts div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.stat .foot { margin: auto 0 0; font-size: 12.5px; }
 .column { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .column > .grow { flex: 1 0 auto; }
 .session-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 460px), 1fr)); column-gap: 32px; }

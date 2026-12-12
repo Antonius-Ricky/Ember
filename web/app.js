@@ -40,13 +40,13 @@ function duration(seconds) {
   return `${Math.floor(hours / 24)} d ${hours % 24} h`;
 }
 
-function meter(value, level, marker) {
+function meter(value, level, marker, markerText) {
   const fill = el("i");
   fill.style.width = `${Math.min(100, value)}%`;
   const bar = el("div", { class: `meter ${level}`, role: "meter", "aria-valuemin": "0",
     "aria-valuemax": "100", "aria-valuenow": String(Math.round(value)) }, fill);
   if (marker !== undefined) {
-    const tick = el("b", { title: `An even pace would be at ${percent(marker)}` });
+    const tick = el("b", { title: markerText || `An even pace would be at ${percent(marker)}` });
     tick.style.left = `${marker}%`;
     bar.append(tick);
   }
@@ -59,70 +59,80 @@ function levelOf(value, thresholds) {
   return value >= thresholds[0] ? "warning" : "";
 }
 
-function projection(label, result) {
-  if (!result) return null;
-  return el("p", {}, result.limit_at
-    ? `${label} you hit the limit ${when(result.limit_at)}.`
-    : `${label} ${percent(result.left)} will be left at reset.`);
+// The four cards across the top share one layout, so their rows line up.
+function statCard(node, title, card) {
+  const parts = [el("h2", {}, title)];
+  if (card.message) {
+    parts.push(el("p", { class: "muted" }, card.message));
+  } else {
+    parts.push(el("div", { class: "hero" }, card.value, el("small", {}, card.unit)), card.meter,
+      el("dl", { class: "facts" }, ...card.rows.map(([label, value, kind]) =>
+        el("div", {}, el("dt", {}, label), el("dd", { class: kind || "" }, value)))));
+  }
+  if (card.footer) parts.push(el("p", { class: `foot ${card.footerKind || "muted"}` }, card.footer));
+  node.replaceChildren(...parts);
+}
+
+const clock = (epoch) => new Date(epoch * 1000).toLocaleString("en-GB",
+  { weekday: "short", hour: "2-digit", minute: "2-digit" });
+
+// "What is left when this window resets", as a short row value.
+function leftAt(result) {
+  if (!result) return ["Not enough data"];
+  return result.limit_at ? [`Limit ${clock(result.limit_at)}`, "text-critical"] : [`${percent(result.left)} left`];
 }
 
 function windowCard(node, title, data, thresholds) {
-  const parts = [el("h2", {}, title)];
   if (!data) {
-    parts.push(el("p", { class: "muted" }, "No reading yet. Run /usage in Claude Code, or enter it by hand below."));
-  } else if (data.state === "reset") {
-    parts.push(el("p", {}, "This window has reset. Waiting for a new reading."));
-  } else {
-    const shown = data.shown ?? data.pct;
-    const level = thresholds ? levelOf(shown, thresholds) : "";
-    parts.push(el("div", { class: "hero" }, percent(shown), el("small", {}, "used")));
-    parts.push(meter(shown, level, data.expected_pct));
-    if (level) parts.push(el("p", {}, el("span", { class: `badge ${level}` },
-      level === "critical" ? "⛔ Almost at the limit" : "⚠ Getting close")));
-    parts.push(el("p", {}, `Resets in ${duration(data.resets_at - state.now)} (${when(data.resets_at)}).`));
-    if (data.state === "at_limit") parts.push(el("p", {}, "Limit reached."));
-    if (data.state === "too_early") parts.push(el("p", { class: "muted" }, "Too early in this window to forecast."));
-    if (data.daily_budget === undefined) {
-      parts.push(projection("At your average rate,", data.average));
-      parts.push(projection("At your recent rate,", data.recent));
-    }
-    const gap = Math.round(data.behind);
-    const pace = gap > 5 ? `${gap} points behind an even pace` : gap < -5 ? `${-gap} points ahead of an even pace` : "On an even pace";
-    parts.push(el("p", { class: "muted" }, `${pace}.`));
+    statCard(node, title, { message: "No reading yet. Press Refresh usage, or enter it by hand below." });
+    return;
   }
-  if (data) {
-    const source = data.source === "manual" ? "entered by hand" : "from Claude Code's cache";
-    const age = `Read ${duration(state.now - data.fetched_at)} ago, ${source}.`;
-    parts.push(data.stale
-      ? el("p", { class: "text-warning" }, `⚠ ${age} Press Refresh usage to update it.`)
-      : el("p", { class: "muted" }, age));
+  const seconds = state.now - data.fetched_at;
+  const age = `${data.source === "manual" ? "Entered by hand" : "Read"} ${seconds < 60 ? "just now" : `${duration(seconds)} ago`}`;
+  const footer = data.stale ? `⚠ ${age}. Press Refresh usage.` : age;
+  const footerKind = data.stale ? "text-warning" : "muted";
+  if (data.state === "reset") {
+    statCard(node, title, { message: "This window has reset. Waiting for a new reading.", footer, footerKind });
+    return;
   }
-  node.replaceChildren(...parts.filter(Boolean));
-}
-
-function renderTips() {
-  const tips = state.tips.map((tip) => el("div", { class: "row" }, el("div", { class: "grow" },
-    el("strong", {}, tip.level === "warning" ? "⚠ " : "", tip.title),
-    el("div", { class: "muted" }, tip.detail))));
-  $("#tips").replaceChildren(...(tips.length ? tips : [el("p", {}, "Nothing to flag. Nice work.")]));
+  const shown = data.shown ?? data.pct;
+  const level = thresholds ? levelOf(shown, thresholds) : "";
+  const gap = Math.round(data.behind);
+  const pace = gap > 5 ? `${gap} pts behind` : gap < -5 ? `${-gap} pts ahead` : "On track";
+  let last = ["Pace", pace];
+  if (data.daily_budget === undefined) {
+    const outlook = data.state === "at_limit" ? ["Limit reached", "text-critical"]
+      : data.state === "too_early" ? ["Too early to tell"] : leftAt(data.average);
+    last = ["At reset", ...outlook];
+  }
+  statCard(node, title, {
+    value: percent(shown),
+    unit: level === "critical" ? "used · ⛔ almost full" : level ? "used · ⚠ getting close" : "used",
+    meter: meter(shown, level, data.expected_pct),
+    rows: [["Resets in", duration(data.resets_at - state.now)], ["Resets at", clock(data.resets_at)], last],
+    footer, footerKind,
+  });
 }
 
 function outlookCard() {
   const node = $("#outlook"), data = state.weekly;
-  const parts = [el("h2", {}, "At reset")];
   if (!data || data.state === "reset" || !data.average) {
-    parts.push(el("p", { class: "muted" }, data && data.state === "at_limit"
-      ? "The weekly limit is used up." : "Not enough of this week yet to forecast."));
-  } else {
-    const average = data.average;
-    parts.push(el("div", { class: "hero" }, percent(100 - average.left), el("small", {}, "projected")));
-    parts.push(meter(100 - average.left, average.limit_at ? "critical" : ""));
-    parts.push(el("p", {}, average.limit_at ? `You hit the limit ${when(average.limit_at)}.`
-      : `${percent(average.left)} of the week would go unused.`));
-    parts.push(projection("At your recent rate,", data.recent));
-    parts.push(el("p", { class: "muted" }, `Daily budget: ${percent(data.daily_budget)} of the weekly limit.`));
+    statCard(node, "Weekly forecast", { message: data && data.state === "at_limit"
+      ? "The weekly limit is used up." : "Not enough of this week yet to forecast." });
+    return;
   }
-  node.replaceChildren(...parts.filter(Boolean));
+  const average = data.average;
+  statCard(node, "Weekly forecast", {
+    value: percent(100 - average.left),
+    unit: "by reset",
+    meter: meter(100 - average.left, average.limit_at ? "critical" : ""),
+    rows: [
+      average.limit_at ? ["Limit hit", clock(average.limit_at), "text-critical"] : ["Would go unused", percent(average.left)],
+      ["At recent rate", ...leftAt(data.recent)],
+      ["Daily budget", percent(data.daily_budget)],
+    ],
+    footer: "Based on your average rate this week",
+  });
 }
 
 function todayCard() {
@@ -131,11 +141,26 @@ function todayCard() {
   const earlier = series.slice(0, -1).map((item) => used(item.bucket)).filter(Boolean);
   const average = earlier.reduce((sum, value) => sum + value, 0) / (earlier.length || 1);
   const change = average ? (used(today) - average) / average * 100 : null;
-  $("#today").replaceChildren(el("h2", {}, "Today"),
-    el("div", { class: "hero" }, compact.format(used(today)), el("small", {}, "tokens")),
-    el("p", {}, change === null ? "No earlier days to compare with."
-      : `${change >= 0 ? "▲" : "▼"} ${percent(Math.abs(change))} ${change >= 0 ? "above" : "below"} your average active day.`),
-    el("p", { class: "muted" }, `${whole.format(today.responses || 0)} replies · ${compact.format(today.cache_read)} cache reads.`));
+  const top = Math.max(1, ...series.map((item) => used(item.bucket)));
+  statCard($("#today"), "Today", {
+    value: compact.format(used(today)),
+    unit: "tokens",
+    meter: meter(used(today) / top * 100, "", average ? average / top * 100 : undefined,
+      `Your average active day: ${compact.format(average)}`),
+    rows: [
+      ["Against average", change === null ? "No earlier days" : `${change >= 0 ? "▲" : "▼"} ${percent(Math.abs(change))}`],
+      ["Replies", whole.format(today.responses || 0)],
+      ["Cache reads", compact.format(today.cache_read)],
+    ],
+    footer: "Line marks your average day",
+  });
+}
+
+function renderTips() {
+  const tips = state.tips.map((tip) => el("div", { class: "row" }, el("div", { class: "grow" },
+    el("strong", {}, tip.level === "warning" ? "⚠ " : "", tip.title),
+    el("div", { class: "muted" }, tip.detail))));
+  $("#tips").replaceChildren(...(tips.length ? tips : [el("p", {}, "Nothing to flag. Nice work.")]));
 }
 
 function barList(node, items, label) {
