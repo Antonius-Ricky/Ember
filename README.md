@@ -81,6 +81,10 @@ python install.py
 Then open **Ember** from your desktop or Start menu. It starts the server on port `8765` if needed
 and opens in its own window.
 
+`install.py` also builds a small `Ember.exe` with the C# compiler that ships with Windows. It runs
+your installed Python inside it, so Task Manager shows **Ember** rather than Python. Run
+`install.py` again after upgrading Python.
+
 Prefer not to install shortcuts? Run it from a terminal:
 
 ```bash
@@ -206,7 +210,7 @@ switches itself off if a run ever does.
 
 | Command | What it does |
 |---|---|
-| `python install.py` | Adds desktop and Start menu shortcuts |
+| `python install.py` | Builds `Ember.exe` and adds desktop and Start menu shortcuts |
 | `python install.py --startup` | Also starts Ember, with no window, when you sign in |
 | `python install.py --remove` | Removes every shortcut it made |
 | `python dashboard.py --open` | Runs in a terminal and opens your browser |

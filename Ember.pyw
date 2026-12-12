@@ -57,6 +57,8 @@ def start_server(port=PORT):
     """Start dashboard.py with no window. It keeps running after this launcher exits."""
     python = Path(sys.executable)
     windowless = python.with_name("pythonw.exe")
+    if (HERE / "Ember.exe").exists():  # so Task Manager shows "Ember"
+        windowless = HERE / "Ember.exe"
     flags = 0
     if sys.platform == "win32":
         flags = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW

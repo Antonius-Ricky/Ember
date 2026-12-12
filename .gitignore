@@ -3,6 +3,8 @@ data/
 
 __pycache__/
 *.log
+# Built by install.py for this computer
+Ember.exe
 .env
 .env.*
 
