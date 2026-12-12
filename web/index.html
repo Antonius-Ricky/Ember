@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="__CSRF_TOKEN__">
+  <title>Ember</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand"><img src="/icon.svg" alt="" width="28" height="28"><span>Ember</span></div>
+    <nav aria-label="Pages">
+      <a href="#home">Home</a>
+      <a href="#usage">Usage</a>
+      <a href="#planner">Planner</a>
+      <a href="#library">Library</a>
+      <a href="#setup">Setup</a>
+      <a href="#history">History</a>
+    </nav>
+    <div class="side-foot">
+      <button type="button" id="theme" class="ghost">Theme</button>
+      <p>Local only. Uses no tokens.</p>
+    </div>
+  </aside>
+
+  <main>
+    <p id="banner" class="banner" role="alert" hidden></p>
+
+    <section data-page="home">
+      <h1>Home</h1>
+      <div class="actions refresh">
+        <button type="button" id="refresh-usage">Refresh usage</button>
+        <span class="muted" role="status" id="refresh-status">Runs /usage for you. Uses no tokens.</span>
+      </div>
+      <div class="grid two">
+        <article class="card" id="weekly"><h2>This week</h2><p class="muted">Loading…</p></article>
+        <article class="card" id="five-hour"><h2>5-hour window</h2><p class="muted">Loading…</p></article>
+      </div>
+      <article class="card">
+        <h2>What should I do now?</h2>
+        <div id="home-next"></div>
+      </article>
+      <article class="card">
+        <h2>Tips</h2>
+        <p class="muted">From the last 7 days. Based on tokens, so treat them as hints.</p>
+        <div id="tips"></div>
+      </article>
+      <article class="card">
+        <h2>Context in recent sessions</h2>
+        <p class="muted">How full each session from the last 24 hours is. Start a new session before it gets too full.</p>
+        <div id="sessions"></div>
+      </article>
+      <details class="card">
+        <summary>Enter usage by hand</summary>
+        <p class="muted">Type the numbers from <code>/usage</code>. Leave the reset time empty to keep the one already shown.</p>
+        <form id="manual">
+          <label>Weekly used (%)<input name="weekly_pct" type="number" min="0" max="100" step="any"></label>
+          <label>Weekly resets at<input name="weekly_resets_at" type="datetime-local"></label>
+          <label>5-hour used (%)<input name="five_hour_pct" type="number" min="0" max="100" step="any"></label>
+          <label>5-hour resets at<input name="five_hour_resets_at" type="datetime-local"></label>
+          <div class="form-foot"><button type="submit">Save reading</button><span role="status"></span></div>
+        </form>
+      </details>
+    </section>
+
+    <section data-page="usage" hidden>
+      <h1>Usage</h1>
+      <div class="filters" role="group" aria-label="Date range">
+        <button type="button" data-range="7">7 days</button>
+        <button type="button" data-range="30">30 days</button>
+        <button type="button" data-range="all">All</button>
+      </div>
+      <div class="grid four" id="totals"></div>
+      <article class="card">
+        <h2>Cache reads and writes</h2>
+        <p class="muted">Each reply re-sends the conversation. Most of it should come back as cache reads, which are cheaper than writing it again.</p>
+        <div id="cache"></div>
+      </article>
+      <article class="card">
+        <h2>Most expensive sessions</h2>
+        <p class="muted">By input, output and cache writes, for sessions active in this range. Average context is what each reply re-sent.</p>
+        <div id="expensive"></div>
+      </article>
+      <article class="card">
+        <h2>Tokens per day</h2>
+        <p class="muted">Input, output and cache writes.</p>
+        <div id="day-chart" class="chart"></div>
+      </article>
+      <article class="card">
+        <h2>Cache reads per day</h2>
+        <p class="muted">Context re-read from cache. Shown apart because it is far larger.</p>
+        <div id="cache-chart" class="chart"></div>
+        <details><summary>Show as table</summary><div id="day-table"></div></details>
+      </article>
+      <article class="card"><h2>By project</h2><div id="projects"></div></article>
+      <article class="card"><h2>By model</h2><div id="models"></div></article>
+      <article class="card"><h2>Skills</h2><div id="skills"></div></article>
+      <p class="muted" id="scan"></p>
+    </section>
+
+    <section data-page="planner" hidden>
+      <h1>Planner</h1>
+      <article class="card">
+        <h2>What should I do now?</h2>
+        <div id="next"></div>
+      </article>
+
+      <details class="card" id="task-box">
+        <summary>Add a task</summary>
+        <form id="task">
+          <input type="hidden" name="id">
+          <label class="wide">Title<input name="title" maxlength="200" required></label>
+          <label>Project<input name="project" maxlength="100" list="project-names"></label>
+          <label>Due date<input name="due" type="date"></label>
+          <label>Size<select name="size">
+            <option value="S">S — small</option><option value="M" selected>M — medium</option><option value="L">L — large</option>
+          </select></label>
+          <label>Priority<select name="priority">
+            <option value="high">High</option><option value="medium" selected>Medium</option><option value="low">Low</option>
+          </select></label>
+          <label>Suggested model<select name="model_hint">
+            <option value="">Any</option><option value="opus">Opus</option><option value="sonnet">Sonnet</option><option value="haiku">Haiku</option>
+          </select></label>
+          <label class="wide">Prompt to paste into Claude Code<textarea name="prompt" rows="5" maxlength="15000"></textarea></label>
+          <div class="form-foot">
+            <button type="submit">Save task</button>
+            <button type="button" class="ghost" id="task-cancel">Cancel</button>
+            <span role="status"></span>
+          </div>
+        </form>
+      </details>
+      <datalist id="project-names"></datalist>
+
+      <p class="muted">To measure what a task costs, open Account and usage (<code>/usage</code>) in Claude Code just before you press Start and Done.</p>
+      <p id="board-status" class="text-critical" role="status"></p>
+      <div class="board">
+        <div><h2>To do</h2><div id="col-todo"></div></div>
+        <div><h2>Doing</h2><div id="col-doing"></div></div>
+        <div><h2>Done</h2><div id="col-done"></div></div>
+      </div>
+
+      <details class="card" id="spare">
+        <summary>Spare allowance jobs</summary>
+        <p class="muted">Useful work for allowance that would otherwise go unused.</p>
+        <label>Project<input id="template-project" maxlength="100" list="project-names"></label>
+        <div id="templates"></div>
+      </details>
+
+      <article class="card">
+        <h2>TODO comments</h2>
+        <p class="muted">Ticked folders are only read. <code>TODO</code> and <code>FIXME</code> comments can be added as tasks.</p>
+        <form id="todos">
+          <div id="folders" class="checks"></div>
+          <div class="form-foot"><button type="submit">Scan</button><span role="status"></span></div>
+        </form>
+        <div id="found"></div>
+      </article>
+    </section>
+
+    <section data-page="library" hidden>
+      <h1>Library</h1>
+      <article class="card">
+        <h2>Prompts</h2>
+        <div class="search">
+          <label>Search<input id="prompt-search" type="search" placeholder="Title, text or tag"></label>
+          <div id="prompt-tags" class="tags" role="group" aria-label="Filter by tag"></div>
+        </div>
+        <details id="prompt-box">
+          <summary>Add a prompt</summary>
+          <form id="prompt">
+            <input type="hidden" name="id">
+            <label>Title<input name="title" maxlength="200" required></label>
+            <label>Tags, separated by commas<input name="tags" maxlength="200"></label>
+            <label class="wide">Prompt<textarea name="body" rows="5" maxlength="15000" required></textarea></label>
+            <div class="form-foot">
+              <button type="submit">Save prompt</button>
+              <button type="button" class="ghost" id="prompt-cancel">Cancel</button>
+              <span role="status"></span>
+            </div>
+          </form>
+        </details>
+        <p id="prompt-status" class="text-critical" role="status"></p>
+        <div id="prompt-list"></div>
+      </article>
+      <article class="card"><h2>Skills</h2><div id="lib-skills"></div></article>
+      <article class="card"><h2>Slash commands</h2><div id="lib-commands"></div></article>
+      <article class="card"><h2>Subagents</h2><div id="lib-agents"></div></article>
+    </section>
+
+    <section data-page="setup" hidden>
+      <h1>Setup</h1>
+      <article class="card">
+        <h2>Alerts</h2>
+        <p class="muted">Alerts appear only while Ember is running.</p>
+        <form id="settings">
+          <label class="check"><input name="notifications" type="checkbox">Windows notifications</label>
+          <fieldset><legend>Context warnings (% full)</legend>
+            <label>First<input name="context_0" type="number" min="1" max="100" required></label>
+            <label>Urgent<input name="context_1" type="number" min="1" max="100" required></label>
+          </fieldset>
+          <fieldset><legend>5-hour limit warnings (% used)</legend>
+            <label>First<input name="limit_0" type="number" min="1" max="100" required></label>
+            <label>Urgent<input name="limit_1" type="number" min="1" max="100" required></label>
+          </fieldset>
+          <fieldset><legend>Weekly reminder</legend>
+            <label>Hours before reset<input name="reminder_hours" type="number" min="1" max="168" required></label>
+            <label>Unused at least (%)<input name="reminder_unused" type="number" min="1" max="100" required></label>
+          </fieldset>
+          <fieldset><legend>Context window size (tokens)</legend>
+            <p class="muted">Logs don't record this. Check it with <code>/context</code> in Claude Code.</p>
+            <label>Opus<input name="claude-opus" type="number" min="1000" required></label>
+            <label>Sonnet<input name="claude-sonnet" type="number" min="1000" required></label>
+            <label>Haiku<input name="claude-haiku" type="number" min="1000" required></label>
+          </fieldset>
+          <div class="form-foot"><button type="submit">Save settings</button><span role="status"></span></div>
+        </form>
+      </article>
+      <article class="card">
+        <h2>Ember</h2>
+        <p class="muted">Ember keeps running after you close its window, so alerts still arrive. Stop it here, and open it again from the Ember shortcut.</p>
+        <div class="actions"><button type="button" class="ghost" id="quit">Stop Ember</button><span role="status" id="quit-status"></span></div>
+      </article>
+      <article class="card">
+        <h2>MCP servers</h2>
+        <p class="muted">Only the name, type and host or program are read. Arguments and keys are never shown.</p>
+        <div id="lib-mcp"></div>
+      </article>
+      <article class="card"><h2>Hooks</h2><div id="lib-hooks"></div></article>
+      <article class="card"><h2>Plugins</h2><div id="lib-plugins"></div></article>
+      <article class="card">
+        <h2><code>CLAUDE.md</code> files</h2>
+        <p class="muted">Loaded into every session, so long ones cost allowance each time. Over 200 lines is flagged.</p>
+        <div id="lib-memory"></div>
+        <div id="memory-view" hidden><h2 id="memory-name"></h2><pre id="memory-text" tabindex="0"></pre></div>
+      </article>
+    </section>
+
+    <section data-page="history" hidden>
+      <h1>History</h1>
+      <article class="card">
+        <h2>Past weeks</h2>
+        <p class="muted">Percentages are the last reading Ember saw in each week, so they start from the day you began running it.</p>
+        <div id="weeks"></div>
+      </article>
+      <article class="card">
+        <h2>Weekly report</h2>
+        <form id="report">
+          <label>Week<select name="week" id="report-week" required></select></label>
+          <div class="form-foot"><button type="submit">Build report</button><span role="status"></span></div>
+        </form>
+        <div id="report-out" hidden><div class="actions"><button type="button" class="ghost" id="report-copy">Copy</button></div><pre tabindex="0"></pre></div>
+      </article>
+      <article class="card">
+        <h2>Project handoff</h2>
+        <p class="muted">Start a fresh session without losing your place. Building the summary uses no tokens.</p>
+        <form id="handoff">
+          <label>Project<select name="folder" id="handoff-folder" required></select></label>
+          <div class="form-foot"><button type="submit">Build summary</button><span role="status"></span></div>
+        </form>
+        <div id="handoff-out" hidden><div class="actions"><button type="button" class="ghost" id="handoff-copy">Copy</button></div><pre tabindex="0"></pre></div>
+        <p class="muted">For decisions and reasons, ask Claude before ending a session. This uses some allowance.
+          The result, <code>HANDOFF.md</code>, is added to the summary.</p>
+        <button type="button" class="ghost" id="ai-copy">Copy end-of-session prompt</button>
+      </article>
+      <article class="card">
+        <h2>Daily recap</h2>
+        <form id="recap">
+          <div class="form-foot"><button type="submit">Build today's recap</button><span role="status"></span></div>
+        </form>
+        <div id="recap-out" hidden><div class="actions"><button type="button" class="ghost" id="recap-copy">Copy</button></div><pre tabindex="0"></pre></div>
+      </article>
+      <article class="card">
+        <h2>Recent sessions</h2>
+        <p class="muted">In VS Code, find a session by its title in the session history.</p>
+        <div id="recent"></div>
+      </article>
+    </section>
+  </main>
+  <div id="tooltip" role="tooltip" hidden></div>
+</body>
+</html>

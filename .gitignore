@@ -1,0 +1,11 @@
+# Your own data: session titles, prompts, tasks
+data/
+
+__pycache__/
+*.log
+.env
+.env.*
+
+# Notes and settings that belong to this computer
+HANDOFF.md
+.claude/settings.local.json
