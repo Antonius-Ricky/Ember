@@ -30,29 +30,60 @@
     <p id="banner" class="banner" role="alert" hidden></p>
 
     <section data-page="home">
-      <h1>Home</h1>
-      <div class="actions refresh">
-        <button type="button" id="refresh-usage">Refresh usage</button>
-        <span class="muted" role="status" id="refresh-status">Runs /usage for you. Uses no tokens.</span>
+      <div class="page-head">
+        <h1>Home</h1>
+        <div class="actions">
+          <span class="muted" role="status" id="refresh-status">Runs /usage for you. Uses no tokens.</span>
+          <button type="button" id="refresh-usage">Refresh usage</button>
+        </div>
       </div>
-      <div class="grid two">
-        <article class="card" id="weekly"><h2>This week</h2><p class="muted">Loading…</p></article>
-        <article class="card" id="five-hour"><h2>5-hour window</h2><p class="muted">Loading…</p></article>
+
+      <div class="dash">
+        <article class="card span-3" id="weekly"><h2>This week</h2><p class="muted">Loading…</p></article>
+        <article class="card span-3" id="five-hour"><h2>5-hour window</h2><p class="muted">Loading…</p></article>
+        <article class="card span-3" id="outlook"><h2>At reset</h2><p class="muted">Loading…</p></article>
+        <article class="card span-3" id="today"><h2>Today</h2><p class="muted">Loading…</p></article>
+
+        <article class="card span-8">
+          <h2>Weekly burn-up</h2>
+          <p class="muted">Your usage this week against an even pace, with where it is heading.</p>
+          <div id="burn" class="chart"></div>
+        </article>
+        <div class="span-4 column">
+          <article class="card">
+            <h2>What should I do now?</h2>
+            <div id="home-next"></div>
+          </article>
+          <article class="card grow">
+            <h2>Tips</h2>
+            <p class="muted">Based on tokens, so treat them as hints.</p>
+            <div id="tips"></div>
+          </article>
+        </div>
+
+        <article class="card span-4">
+          <h2>Tokens, last 7 days</h2>
+          <p class="muted">Input, output and cache writes.</p>
+          <div id="home-days" class="chart"></div>
+        </article>
+        <article class="card span-4">
+          <h2>By project</h2>
+          <p class="muted">Last 7 days.</p>
+          <div id="home-projects"></div>
+        </article>
+        <article class="card span-4">
+          <h2>By model</h2>
+          <p class="muted">Last 7 days.</p>
+          <div id="home-models"></div>
+        </article>
+
+        <article class="card span-12">
+          <h2>Context in recent sessions</h2>
+          <p class="muted">Sessions from the last 24 hours. Start a new one before a bar gets too full.</p>
+          <div id="sessions" class="session-grid"></div>
+        </article>
       </div>
-      <article class="card">
-        <h2>What should I do now?</h2>
-        <div id="home-next"></div>
-      </article>
-      <article class="card">
-        <h2>Tips</h2>
-        <p class="muted">From the last 7 days. Based on tokens, so treat them as hints.</p>
-        <div id="tips"></div>
-      </article>
-      <article class="card">
-        <h2>Context in recent sessions</h2>
-        <p class="muted">How full each session from the last 24 hours is. Start a new session before it gets too full.</p>
-        <div id="sessions"></div>
-      </article>
+
       <details class="card">
         <summary>Enter usage by hand</summary>
         <p class="muted">Type the numbers from <code>/usage</code>. Leave the reset time empty to keep the one already shown.</p>

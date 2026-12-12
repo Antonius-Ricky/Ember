@@ -72,6 +72,16 @@ class AlertTests(AppCase):
         self.app.refresh(force=True)
         self.assertEqual(len(self.make_app().snapshots), 2)
 
+    def test_burn_chart_keeps_one_reading_per_half_hour(self):
+        for offset, percent in ((-3600, 30), (-3540, 31), (-60, 40)):
+            claude_json(self.root / "claude.json", weekly=percent, fetched=NOW + offset)
+            self.app.refresh(force=True)
+        burn = self.app.state()["burn"]
+        self.assertEqual([p[1] for p in burn["points"]], [31, 40])
+        self.assertEqual(burn["end"] - burn["start"], 7 * DAY)
+        self.now = NOW + 3 * DAY  # the window has reset
+        self.assertIsNone(self.app.state()["burn"])
+
     def test_state_and_history(self):
         write_log(self.log, [response(1), response(2, when=NOW - 8 * DAY)])
         state = self.app.state()

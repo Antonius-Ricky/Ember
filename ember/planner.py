@@ -222,7 +222,7 @@ def suggest(board, weekly, five_hour, now):
     if behind is not None:
         result["mode"] = "behind" if behind > 5 else "ahead" if behind < -5 else "even"
     if not todo:
-        return dict(result, reason="No tasks waiting. Add one, or pick a spare-allowance job below.")
+        return dict(result, reason="No tasks waiting. Add one, or pick a spare-allowance job in the Planner.")
 
     # An expired or missing reading is treated as a full window.
     room = {

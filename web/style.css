@@ -60,7 +60,7 @@ nav a:hover { background: var(--track); }
 nav a[aria-current="page"] { background: var(--surface); box-shadow: var(--shadow); color: var(--accent); font-weight: 600; }
 .side-foot { margin-top: auto; font-size: 13px; color: var(--muted); padding: 0 8px; }
 
-main { padding: 32px clamp(16px, 4vw, 48px); width: 100%; max-width: 1100px; min-width: 0; }
+main { padding: 28px clamp(16px, 2.5vw, 40px); width: 100%; max-width: 1680px; margin: 0 auto; min-width: 0; }
 .grid { display: grid; gap: 16px; margin-bottom: 16px; }
 .two { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
 .four { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
@@ -157,7 +157,45 @@ pre { margin: 10px 0; padding: 14px; max-height: 420px; overflow: auto; white-sp
 .search button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 .grow { flex: 1; min-width: 0; }
 .nowrap { white-space: nowrap; }
-.refresh { margin: -8px 0 16px; gap: 12px; }
+/* Scrolling still works; only the bars are hidden. */
+* { scrollbar-width: none; }
+*::-webkit-scrollbar { display: none; }
+
+.page-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
+.page-head h1, .page-head .actions { margin: 0; }
+.dash { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; margin-bottom: 16px; }
+.dash .card { margin: 0; }
+.span-3 { grid-column: span 3; }
+.span-4 { grid-column: span 4; }
+.span-8 { grid-column: span 8; }
+.span-12 { grid-column: span 12; }
+.column { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.column > .grow { flex: 1 0 auto; }
+.session-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 460px), 1fr)); column-gap: 32px; }
+.bar-row { margin-top: 12px; }
+.bar-row .session-head { font-size: 14px; margin-bottom: 4px; flex-wrap: nowrap; }
+.bar-row .bar { height: 8px; }
+
+.chart path.pace, .chart path.gap, .chart path.actual, .chart path.forecast { fill: none; stroke-linejoin: round; stroke-linecap: round; }
+.chart path.pace { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 2 5; }
+.chart path.gap { stroke: var(--accent); stroke-width: 1.5; stroke-opacity: 0.45; }
+.chart path.actual { stroke: var(--accent); stroke-width: 2.5; }
+.chart path.forecast { stroke: var(--accent); stroke-width: 2; stroke-dasharray: 7 5; }
+.chart circle.dot { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
+.chart text.label { fill: var(--text); font-weight: 600; font-size: 13px; }
+.chart line.cursor { stroke: var(--muted); stroke-width: 1; }
+.chart rect.plot { fill: transparent; }
+.keys { margin-top: 6px; color: var(--muted); }
+.legend.keys i { width: 24px; height: 0; border-radius: 0; vertical-align: middle; border-top: 3px solid var(--accent); }
+.legend.keys i.forecast { border-top-style: dashed; }
+.legend.keys i.pace { border-top: 2px dotted var(--muted); }
+.legend.keys i.gap { opacity: 0.45; }
+
+@media (max-width: 1250px) {
+  .span-3 { grid-column: span 6; }
+  .span-4, .span-8 { grid-column: span 12; }
+}
+@media (max-width: 720px) { .span-3 { grid-column: span 12; } }
 button:disabled { opacity: 0.6; cursor: wait; }
 .stack { display: flex; gap: 2px; height: 14px; margin: 12px 0 8px; }
 .stack i { min-width: 3px; }

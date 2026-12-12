@@ -152,6 +152,7 @@ class App:
                 "handoff_prompt": handoff.AI_PROMPT,
                 "skills": self.cache["skills"],
                 "history": self.history(rows, windows.get("weekly"), now),
+                "burn": self.burn(windows.get("weekly")),
                 "settings": {k: self.settings[k] for k in DEFAULT_SETTINGS if k != "manual"},
                 "scan": {"files": len(self.index["files"]), "skipped": logs.skipped_lines(self.index)},
             }
@@ -191,6 +192,19 @@ class App:
             found["memory"] = inventory.memory_files(self.claude_dir, folders)
             found["prompts"] = sorted(self.library_data["prompts"], key=lambda p: p["title"].casefold())
             return found
+
+    def burn(self, weekly):
+        """This week's recorded readings, for the chart: one per half hour."""
+        if not weekly or weekly["state"] == "reset":
+            return None
+        end = weekly["resets_at"]
+        start = end - weekly["length"]
+        points = {}
+        for row in sorted(self.snapshots, key=lambda r: r.get("time", 0)):
+            if (row.get("window") == "weekly" and abs(row.get("resets_at", 0) - end) < usage.HOUR
+                    and start <= row["time"] <= end):
+                points[int(row["time"] // 1800)] = [row["time"], row["pct"]]
+        return {"start": start, "end": end, "points": list(points.values())}
 
     def history(self, rows, weekly, now, count=8):
         """Weekly windows, newest first, stepping back from the known reset."""

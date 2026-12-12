@@ -82,12 +82,13 @@ function windowCard(node, title, data, thresholds) {
     parts.push(el("p", {}, `Resets in ${duration(data.resets_at - state.now)} (${when(data.resets_at)}).`));
     if (data.state === "at_limit") parts.push(el("p", {}, "Limit reached."));
     if (data.state === "too_early") parts.push(el("p", { class: "muted" }, "Too early in this window to forecast."));
-    parts.push(projection("At your average rate,", data.average));
-    parts.push(projection("At your recent rate,", data.recent));
+    if (data.daily_budget === undefined) {
+      parts.push(projection("At your average rate,", data.average));
+      parts.push(projection("At your recent rate,", data.recent));
+    }
     const gap = Math.round(data.behind);
     const pace = gap > 5 ? `${gap} points behind an even pace` : gap < -5 ? `${-gap} points ahead of an even pace` : "On an even pace";
-    parts.push(el("p", { class: "muted" }, data.daily_budget === undefined ? `${pace}.`
-      : `${pace}. Daily budget: ${percent(data.daily_budget)} of the weekly limit.`));
+    parts.push(el("p", { class: "muted" }, `${pace}.`));
   }
   if (data) {
     const source = data.source === "manual" ? "entered by hand" : "from Claude Code's cache";
@@ -106,11 +107,133 @@ function renderTips() {
   $("#tips").replaceChildren(...(tips.length ? tips : [el("p", {}, "Nothing to flag. Nice work.")]));
 }
 
+function outlookCard() {
+  const node = $("#outlook"), data = state.weekly;
+  const parts = [el("h2", {}, "At reset")];
+  if (!data || data.state === "reset" || !data.average) {
+    parts.push(el("p", { class: "muted" }, data && data.state === "at_limit"
+      ? "The weekly limit is used up." : "Not enough of this week yet to forecast."));
+  } else {
+    const average = data.average;
+    parts.push(el("div", { class: "hero" }, percent(100 - average.left), el("small", {}, "projected")));
+    parts.push(meter(100 - average.left, average.limit_at ? "critical" : ""));
+    parts.push(el("p", {}, average.limit_at ? `You hit the limit ${when(average.limit_at)}.`
+      : `${percent(average.left)} of the week would go unused.`));
+    parts.push(projection("At your recent rate,", data.recent));
+    parts.push(el("p", { class: "muted" }, `Daily budget: ${percent(data.daily_budget)} of the weekly limit.`));
+  }
+  node.replaceChildren(...parts.filter(Boolean));
+}
+
+function todayCard() {
+  const series = daySeries(state.usage["7"].days, "7");
+  const today = series[series.length - 1].bucket;
+  const earlier = series.slice(0, -1).map((item) => used(item.bucket)).filter(Boolean);
+  const average = earlier.reduce((sum, value) => sum + value, 0) / (earlier.length || 1);
+  const change = average ? (used(today) - average) / average * 100 : null;
+  $("#today").replaceChildren(el("h2", {}, "Today"),
+    el("div", { class: "hero" }, compact.format(used(today)), el("small", {}, "tokens")),
+    el("p", {}, change === null ? "No earlier days to compare with."
+      : `${change >= 0 ? "▲" : "▼"} ${percent(Math.abs(change))} ${change >= 0 ? "above" : "below"} your average active day.`),
+    el("p", { class: "muted" }, `${whole.format(today.responses || 0)} replies · ${compact.format(today.cache_read)} cache reads.`));
+}
+
+function barList(node, items, label) {
+  const top = items.slice(0, 5);
+  const max = Math.max(1, ...top.map(used));
+  const total = items.reduce((sum, item) => sum + used(item), 0);
+  const rows = top.map((item) => {
+    const bar = el("div", { class: "bar" });
+    bar.style.width = `${used(item) / max * 100}%`;
+    return el("div", { class: "bar-row", title: item.key },
+      el("div", { class: "session-head" }, el("span", {}, label(item)),
+        el("span", { class: "muted" }, `${compact.format(used(item))} · ${percent(used(item) / total * 100)}`)),
+      bar);
+  });
+  $(node).replaceChildren(...(rows.length ? rows : [el("p", { class: "muted" }, "No usage yet.")]));
+}
+
+// Weekly usage against an even pace: what was recorded, and where it is heading.
+function burnChart() {
+  const node = $("#burn"), burn = state.burn, weekly = state.weekly;
+  if (!burn || !burn.points.length) {
+    node.replaceChildren(el("p", { class: "muted" }, "No reading for this week yet. Press Refresh usage."));
+    return;
+  }
+  const width = Math.max(320, node.clientWidth), height = 250;
+  const left = 40, right = 14, top = 10, bottom = 24;
+  const wide = width - left - right, tall = height - top - bottom;
+  const x = (time) => left + (time - burn.start) / (burn.end - burn.start) * wide;
+  const y = (pct) => top + (1 - Math.min(100, pct) / 100) * tall;
+  const line = (points) => points.map(([t, p], i) => `${i ? "L" : "M"}${x(t)},${y(p)}`).join("");
+  const chart = svg("svg", { viewBox: `0 0 ${width} ${height}`, height, role: "img",
+    "aria-label": `Weekly usage is ${percent(weekly.shown ?? weekly.pct)}` });
+
+  for (const value of [0, 25, 50, 75, 100]) {
+    chart.append(svg("line", { class: "grid-line", x1: left, x2: width - right, y1: y(value), y2: y(value) }),
+      svg("text", { x: left - 8, y: y(value) + 4, "text-anchor": "end" }, `${value}%`));
+  }
+  const day = new Date(burn.start * 1000);
+  day.setHours(24, 0, 0, 0);
+  for (; day.getTime() / 1000 < burn.end; day.setDate(day.getDate() + 1)) {
+    const at = x(day.getTime() / 1000);
+    chart.append(svg("line", { class: "grid-line", x1: at, x2: at, y1: top + tall, y2: top + tall + 4 }));
+    const middle = x(day.getTime() / 1000 + 43200);
+    if (middle < width - right - 12) {
+      chart.append(svg("text", { x: middle, y: height - 5, "text-anchor": "middle" },
+        day.toLocaleDateString("en-GB", { weekday: "short" })));
+    }
+  }
+
+  const first = burn.points[0], last = burn.points[burn.points.length - 1];
+  chart.append(svg("path", { class: "pace", d: line([[burn.start, 0], [burn.end, 100]]) }));
+  chart.append(svg("path", { class: "gap", d: line([[burn.start, 0], first]) }));
+  chart.append(svg("path", { class: "actual", d: line(burn.points) }));
+  if (weekly.average) {
+    const end = weekly.average.limit_at
+      ? [weekly.average.limit_at, 100] : [burn.end, 100 - weekly.average.left];
+    chart.append(svg("path", { class: "forecast", d: line([last, end]) }));
+    chart.append(svg("text", { class: "label", x: Math.min(x(end[0]), width - right) - 4,
+      y: y(end[1]) + 18, "text-anchor": "end" }, percent(end[1])));
+  }
+  chart.append(svg("circle", { class: "dot", cx: x(last[0]), cy: y(last[1]), r: 4.5 }));
+  chart.append(svg("text", { class: "label", x: x(last[0]) - 8, y: y(last[1]) - 8, "text-anchor": "end" },
+    percent(weekly.shown ?? weekly.pct)));
+
+  const cursor = svg("line", { class: "cursor", y1: top, y2: top + tall, x1: -10, x2: -10 });
+  const hit = svg("rect", { class: "plot", x: left, y: top, width: wide, height: tall });
+  hit.addEventListener("pointermove", (event) => {
+    const box = chart.getBoundingClientRect();
+    const at = (event.clientX - box.left) * (width / box.width);
+    const near = burn.points.reduce((best, p) => (Math.abs(x(p[0]) - at) < Math.abs(x(best[0]) - at) ? p : best));
+    cursor.setAttribute("x1", x(near[0]));
+    cursor.setAttribute("x2", x(near[0]));
+    const even = (near[0] - burn.start) / (burn.end - burn.start) * 100;
+    showTip(`${when(near[0])}\n${percent(near[1])} used\nEven pace: ${percent(even)}`, event.clientX, event.clientY);
+  });
+  hit.addEventListener("pointerleave", () => {
+    tooltip.hidden = true;
+    cursor.setAttribute("x1", -10);
+    cursor.setAttribute("x2", -10);
+  });
+  chart.append(cursor, hit);
+
+  const key = (kind, text) => el("span", {}, el("i", { class: kind }), text);
+  node.replaceChildren(chart, el("div", { class: "legend keys" }, key("actual", "Recorded"),
+    key("forecast", "Projected"), key("pace", "Even pace"), key("gap", "Before Ember recorded")));
+}
+
 function renderHome() {
   renderNext($("#home-next"), false);
   renderTips();
   windowCard($("#weekly"), "This week", state.weekly);
   windowCard($("#five-hour"), "5-hour window", state.five_hour, state.settings.limit_thresholds);
+  outlookCard();
+  todayCard();
+  burnChart();
+  columnChart($("#home-days"), daySeries(state.usage["7"].days, "7"), used, 170);
+  barList("#home-projects", state.usage["7"].projects, (item) => item.name);
+  barList("#home-models", state.usage["7"].models, (item) => item.key.replace(/^claude-/, ""));
   const sessions = state.sessions.slice(0, 6).map((session) => {
     const level = levelOf(session.pct, state.settings.context_thresholds);
     const advice = level === "critical" ? "⛔ Start a new session now" : level ? "⚠ Start a new session soon" : "";
@@ -143,12 +266,12 @@ function showTip(text, x, y) {
   tooltip.style.top = `${Math.max(8, y - tooltip.offsetHeight - 12)}px`;
 }
 
-function daySeries(days) {
+function daySeries(days, span = range) {
   const found = new Map(days.map((day) => [day.key, day]));
   const today = new Date(state.now * 1000);
   today.setHours(12, 0, 0, 0);
-  let count = Number(range);
-  if (range === "all") {
+  let count = Number(span);
+  if (span === "all") {
     count = days.length ? Math.round((today - new Date(`${days[0].key}T12:00:00`)) / 864e5) + 1 : 0;
   }
   const series = [];

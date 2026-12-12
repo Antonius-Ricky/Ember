@@ -34,7 +34,7 @@ It is a small local web app written in plain Python and JavaScript. There is not
 
 | Page | What you get |
 |---|---|
-| **Home** | Weekly and 5-hour usage, reset countdown, pace, forecast, daily budget, a **Refresh usage** button, the next task to do, tips and how full each recent session is |
+| **Home** | An analytics dashboard: weekly and 5-hour usage, a weekly burn-up chart with forecast, today's tokens, 7-day charts by day, project and model, the next task, tips and how full each recent session is |
 | **Usage** | Tokens by day, project, model and skill, cache reads vs. writes, and your most expensive sessions |
 | **Planner** | To do / Doing / Done board with size, priority and due date, one-click prompt copying, spare-allowance jobs and a `TODO` scanner |
 | **Library** | Your prompt library with search and tags, plus the skills, slash commands and subagents you have and how often you use them |
@@ -73,8 +73,8 @@ and when a lot of the week is about to go unused.
 ### Install
 
 ```bash
-git clone https://github.com/Antonius-Ricky/ember-dashboard.git
-cd ember-dashboard
+git clone https://github.com/Antonius-Ricky/Ember.git
+cd Ember
 python install.py
 ```
 
